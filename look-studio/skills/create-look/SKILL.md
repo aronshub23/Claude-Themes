@@ -55,7 +55,7 @@ Don't save before they've seen a preview, and don't call it done while a MUST FI
 }
 ```
 
-`id`: 2-40 lowercase letters, digits, hyphens; not a built-in's (`neon-circuit`, `turbine-hall`) or a `/look` word.
+`id`: 2-40 lowercase letters, digits, hyphens; not a built-in's (`neon-circuit`, `turbine-hall`, `tidal-fracture`) or a `/look` word.
 
 ### Palette
 

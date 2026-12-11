@@ -1,7 +1,7 @@
 {
   "name": "look-studio",
-  "version": "0.3.0",
-  "description": "A look studio for Claude's desktop and mobile apps: design your own animated theme with Claude's help (/look new), preview it live, save and share it, and switch looks with /look. Comes with Neon Circuit and Turbine Hall.",
+  "version": "0.4.0",
+  "description": "A look studio for Claude's desktop and mobile apps: design your own animated theme with Claude's help (/look new), preview it live, save and share it, and switch looks with /look. Comes with Neon Circuit, Turbine Hall and Tidal Fracture.",
   "author": {
     "name": "aronshub23"
   },
@@ -13,7 +13,8 @@
     "backdrop",
     "customization",
     "cyberpunk",
-    "industrial"
+    "industrial",
+    "vortex"
   ],
   "types": "./types/index.d.ts"
 }

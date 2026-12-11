@@ -1,5 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
+import { checkScene } from '../hooks/studio.js'
+import { LOOKS } from '../hooks/looks/index.js'
 import { engine, look, start } from './engine.js'
 
 test('a new install starts on the first look', async ($, on) => {
@@ -28,12 +30,13 @@ test('/look next cycles round, and /look off clears and is remembered', async ($
   const seen = engine(on, { look: 'turbine-hall' })
   await $.session.start(start)
   await $.command.run(look('next'))
-  expect(seen.sets.join(',')).toBe('turbine-hall,circuit')
+  await $.command.run(look('next'))
+  expect(seen.sets.join(',')).toBe('turbine-hall,tidal-fracture,circuit')
   await $.command.run(look('off'))
   expect(seen.cleared()).toBe(1)
   // The next session starts with no look.
   await $.session.start(start)
-  expect(seen.sets.join(',')).toBe('turbine-hall,circuit')
+  expect(seen.sets.join(',')).toBe('turbine-hall,tidal-fracture,circuit')
 })
 
 test('/look alone lists every look and marks the current one', async ($, on) => {
@@ -43,6 +46,21 @@ test('/look alone lists every look and marks the current one', async ($, on) => 
   expect(text ?? '').toContain('○ turbine-hall')
 })
 
+test('/look tidal switches to Tidal Fracture', async ($, on) => {
+  const seen = engine(on)
+  const { text } = await $.command.run(look('tidal'))
+  expect(text ?? '').toContain('Tidal Fracture')
+  expect(seen.sets.at(-1)).toBe('tidal-fracture')
+})
+
+test('every built-in look passes the scene checks and would paint', () => {
+  for (const one of LOOKS) {
+    expect(checkScene(one.scene)).toEqual([])
+    expect(one.scene.length).toBeLessThan(60_000)
+    expect(one.problems.filter(line => /won't paint|MUST FIX/i.test(line))).toEqual([])
+  }
+})
+
 test('an unknown name says so and lists the looks', async ($, on) => {
   engine(on)
   const { text } = await $.command.run(look('disco'))
@@ -50,7 +68,7 @@ test('an unknown name says so and lists the looks', async ($, on) => {
 })
 
 test('the backdrop draws each look\'s scene, and leaves other plugins\' alone', async $ => {
-  for (const scene of ['circuit', 'turbine-hall']) {
+  for (const scene of ['circuit', 'turbine-hall', 'tidal-fracture']) {
     const ui = await $.ui.mount({
       plugin: 'look-studio', component: 'Backdrop', surface: 'desktop',
       props: { scene, plugin: 'look-studio', glass: { blur: 10, opacity: 0.7 } },

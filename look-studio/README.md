@@ -53,6 +53,7 @@ To share, send the JSON from `/look export`. Your friend, with look-studio insta
 | Look | What it is |
 | --- | --- |
 | `neon-circuit` | Cyberpunk. A live circuit board with light pulsing along its traces; neon purple and green with hard blue and red; chamfered neon message panels; an electrical hum with synth cues. Dark mode. |
+| `tidal-fracture` | A liquid vortex on black. Streams of purple, jade, aqua and bright green spiral out of a dark eye and break into shards, with light running along them; fragments of falling-block pieces, built from 3D cubes, and glossy droplets fly out toward you as they spin; pools of liquid swirl in the corners. Rounded glass message bubbles; a deep-water drone with falling droplets and bubble cues. Dark mode. |
 | `turbine-hall` | Industrial, in red, white and charcoal. Compressor and turbine rotors turning on a drafting grid, embers rising off the hot stage, a blueprint cutaway with air streaming through it and a flickering combustor, and two drifting gauges; riveted nameplate message panels; a turbine-hall hum with spool-up and spool-down cues. Light and dark mode. Unofficial, and not affiliated with any manufacturer. |
 
 ## Good to know
