@@ -137,12 +137,12 @@ const BASE: ThemeSetArgs = {
 export const LOOK: Look = {
   id: 'tidal-fracture',
   name: 'Tidal Fracture',
-  summary: 'a fast liquid vortex of particles and breaking blocks on black, purples with bright green, jade and aqua (dark)',
+  summary: 'a fast liquid vortex of drifting dots and breaking blocks on black, purples with bright green, jade and aqua (dark)',
   base: BASE,
   style: STYLE,
   sound: SOUND,
   sceneId: 'tidal-fracture',
   scene: SCENE,
-  alt: 'A swirling vortex of liquid streams and particles in purple, jade, aqua and green, breaking into blocks and droplets that fly toward you',
+  alt: 'A swirling vortex of liquid streams in purple, jade, aqua and green, with glowing dots gathering into shapes and scattering, and blocks and droplets flying toward you',
   problems,
 }

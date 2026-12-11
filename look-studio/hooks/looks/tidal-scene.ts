@@ -2,11 +2,11 @@
 //
 // A fast vortex on black. Seven liquid streams wind out of a dark eye in the
 // middle, breaking into shards with a wall toward the eye, so they read as a
-// tunnel. Light runs out along them. A swarm of particles (dots, chips and
-// streaks) churns round in rings that each turn at their own speed, so the
-// flow keeps shearing into new shapes; loose threads of light flow the other
-// way. Falling-block pieces and single cubes, glossy droplets and rings fly out
-// of the eye, growing as they come nearer. Pools of liquid purple, jade and
+// tunnel. Light runs out along them, and loose threads of light flow the
+// other way. Round the edges, clouds of glowing dots drift loose and gather
+// into shapes (a block piece, a star, a coil, a cube) and scatter again, each
+// on its own clock. Falling-block pieces, single cubes and glossy droplets fly
+// out of the eye, growing as they come nearer. Pools of liquid purple, jade and
 // aqua swirl in the corners. The middle and the foot stay dark for the words.
 
 export const TIDE = {
@@ -249,16 +249,6 @@ function droplet(hue: Hue, size: number, tail: boolean): string {
   return drop + body + shine
 }
 
-// A ring of liquid, seen at a slant.
-function ring(hue: Hue, size: number): string {
-  const s = SHADES[hue]
-  return (
-    `<ellipse rx="${size}" ry="${r1(size * 0.42)}" fill="none" stroke="${s.right}" stroke-width="${r1(size * 0.34)}" transform="translate(0 ${r1(size * 0.12)})"/>` +
-    `<ellipse rx="${size}" ry="${r1(size * 0.42)}" fill="none" stroke="${s.top}" stroke-width="${r1(size * 0.26)}"/>` +
-    `<ellipse rx="${size}" ry="${r1(size * 0.42)}" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1" stroke-dasharray="${r1(size * 0.8)} ${r1(size * 6)}"/>`
-  )
-}
-
 // The flight out of the eye: where a fragment is, how big and how far round,
 // and how bright, at points through its flight. Its radius grows faster as it
 // nears, as if it were coming toward you; it fades in at the eye and out at
@@ -288,7 +278,7 @@ function fragments(rand: () => number): string {
   // Purples come most often.
   const hues: Hue[] = ['purple', 'purple', 'violet', 'orchid', 'indigo', 'purple', 'jade', 'aqua', 'green', 'violet', 'jade', 'orchid', 'aqua', 'green']
   const out: string[] = []
-  const count = 36
+  const count = 34
   for (let i = 0; i < count; i++) {
     const hue = hues[Math.floor(rand() * hues.length)]!
     const kind = rand()
@@ -303,11 +293,8 @@ function fragments(rand: () => number): string {
       const cells = PIECES[Math.floor(rand() * PIECES.length)]!
       art = piece(cells.slice(0, 1 + Math.floor(rand() * 2)), hue, 10 + rand() * 8, rand)
       spin = `rk${Math.floor(rand() * ROCK_SECONDS.length)}`
-    } else if (kind < 0.87) {
-      art = droplet(hue, 7 + rand() * 8, rand() < 0.55)
-      spin = `tn${Math.floor(rand() * TURN_SECONDS.length)}`
     } else {
-      art = ring(hue, 12 + rand() * 9)
+      art = droplet(hue, 7 + rand() * 8, rand() < 0.55)
       spin = `tn${Math.floor(rand() * TURN_SECONDS.length)}`
     }
 
@@ -331,48 +318,171 @@ const flightRules = () =>
   ROCK_SECONDS.map((t, i) => `.rk${i}{animation:rock ${t}s ease-in-out infinite alternate;transform-origin:0 0}`).join('') +
   TURN_SECONDS.map((t, i) => `.tn${i}{animation:spin ${t}s linear infinite${i % 2 ? ' reverse' : ''};transform-origin:0 0}`).join('')
 
-// ---------------------------------------------------------------- swarm
+// ---------------------------------------------------------------- shapes
 
-// Rings of particles round the eye. Each ring turns on its own, the inner
-// ones fastest, like water going down a drain, so the spiral they start in
-// shears into new shapes and never repeats. Dots, square chips and short
-// streaks, each ring in its own colours, larger farther out.
-function swarm(rand: () => number): string {
-  const hues: Hue[] = ['purple', 'orchid', 'violet', 'aqua', 'green', 'purple', 'jade', 'orchid', 'violet', 'aqua']
-  const rings = 13
-  const out: string[] = []
-  for (let b = 0; b < rings; b++) {
-    const rA = 70 * Math.pow(1150 / 70, b / rings)
-    const rB = 70 * Math.pow(1150 / 70, (b + 1) / rings)
-    const mid = (rA + rB) / 2
-    const seconds = r1(5 + mid * 0.032)
-    const per = r0(11 + b * 1.45)
-    const paths: string[] = []
-    for (const kind of ['dot', 'chip', 'streak'] as const) {
-      const hue = hues[Math.floor(rand() * hues.length)]!
-      let d = ''
-      for (let k = 0; k < per; k++) {
-        const r = rA + rand() * (rB - rA)
-        // Start them on the streams, loosely.
-        const arm = ARMS[Math.floor(rand() * ARMS.length)]!
-        const a = (spiral(r) + arm.at + (rand() - 0.5) * 50) * RAD
-        const x = r * Math.cos(a)
-        const y = r * Math.sin(a)
-        if (kind === 'streak') {
-          // Along the way it is going.
-          const len = 5 + r * 0.028
-          d += `M${r0(x)} ${r0(y)}l${r0(Math.sin(a) * len)} ${r0(-Math.cos(a) * len)}`
-        } else {
-          d += `M${r0(x)} ${r0(y)}h0`
-        }
-      }
-      const size = r1((kind === 'chip' ? 2 : 1.6) + mid * (kind === 'streak' ? 0.004 : 0.007))
-      const color = kind === 'dot' ? SHADES[hue].edge : TIDE[hue]
-      paths.push(`<path class="${kind === 'chip' ? 'pq' : 'pd'}" stroke="${color}" stroke-width="${size}" d="${d}"/>`)
+// Points evenly spaced along a line through `pts`, closed or not.
+function along(pts: readonly Pt[], n: number, closed: boolean): Pt[] {
+  const line = closed ? [...pts, pts[0]!] : pts
+  const lens: number[] = []
+  let total = 0
+  for (let i = 1; i < line.length; i++) {
+    const l = Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1])
+    lens.push(l)
+    total += l
+  }
+  const out: Pt[] = []
+  const count = closed ? n : n - 1
+  for (let k = 0; k <= count - (closed ? 1 : 0); k++) {
+    let at = (k / count) * total
+    let i = 0
+    while (i < lens.length - 1 && at > lens[i]!) {
+      at -= lens[i]!
+      i++
     }
-    out.push(`<g class="sw" style="animation-duration:${seconds}s">${paths.join('')}</g>`)
+    const t = lens[i]! === 0 ? 0 : at / lens[i]!
+    const a = line[i]!
+    const b = line[i + 1]!
+    out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+  }
+  return out
+}
+
+// A falling-block piece drawn in dots: a 3 by 3 patch of dots for each cell.
+function blockDots(cells: readonly (readonly [number, number])[]): Pt[] {
+  const out: Pt[] = []
+  for (const [cx, cy] of cells) {
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        out.push([cx * 40 + i * 12, cy * 40 + j * 12])
+      }
+    }
+  }
+  return out
+}
+
+// Every shape as points round its own middle, about 200 points across.
+function shapes(): Pt[][] {
+  const star: Pt[] = []
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2
+    const r = i % 2 ? 42 : 100
+    star.push([r * Math.cos(a), r * Math.sin(a)])
+  }
+  const coil: Pt[] = []
+  for (let t = 0.6; t < 4.6 * Math.PI; t += 0.36) {
+    coil.push([t * 7 * Math.cos(t), t * 7 * Math.sin(t)])
+  }
+  const wave: Pt[] = []
+  for (let i = 0; i < 38; i++) {
+    const x = -120 + i * 6.5
+    wave.push([x, 38 * Math.sin(x * 0.045)], [x, 38 * Math.sin(x * 0.045 + 2.4) + 4])
+  }
+  const diamond: Pt[] = []
+  for (let i = -4; i <= 4; i++) {
+    for (let j = -4 + Math.abs(i); j <= 4 - Math.abs(i); j++) {
+      diamond.push([i * 20, j * 20])
+    }
+  }
+  // A cube seen from above a corner: its outline and the three near edges.
+  const c = Math.cos(30 * RAD) * 90
+  const cube = [
+    ...along([[0, -90], [c, -45], [c, 45], [0, 90], [-c, 45], [-c, -45]], 30, true),
+    ...along([[0, 0], [0, 90]], 6, false).slice(1),
+    ...along([[0, 0], [c, -45]], 6, false).slice(1),
+    ...along([[0, 0], [-c, -45]], 6, false),
+  ]
+  const tri = along([[0, -100], [95, 70], [-95, 70]], 36, true)
+  const drop: Pt[] = []
+  for (let t = 0; t < Math.PI * 2; t += Math.PI / 18) {
+    // A teardrop, point up.
+    drop.push([62 * Math.sin(t) * Math.pow(Math.sin(t / 2), 1.2), -95 * Math.cos(t / 2) + 40])
+  }
+  const zig = along([[-110, -40], [-55, 40], [0, -40], [55, 40], [110, -40]], 34, false)
+  const blocks = [
+    blockDots([[0, 0], [1, 0], [2, 0], [1, 1]]),
+    blockDots([[0, 0], [0, 1], [0, 2], [1, 2]]),
+    blockDots([[0, 0], [1, 0], [1, 1], [2, 1]]),
+  ]
+  return [blocks[0]!, star, coil, wave, diamond, cube, blocks[1]!, tri, drop, zig, blocks[2]!]
+}
+
+// Where each shape forms: round the edges, clear of the middle and the foot;
+// and, on a phone, down the narrow strip it shows.
+const SPOTS: { x: number; y: number; px: number; py: number; hues: [Hue, Hue] }[] = [
+  { x: 250, y: 170, px: 680, py: 110, hues: ['purple', 'aqua'] },
+  { x: 600, y: 100, px: 900, py: 210, hues: ['orchid', 'green'] },
+  { x: 1050, y: 115, px: 700, py: 300, hues: ['aqua', 'purple'] },
+  { x: 1380, y: 220, px: 920, py: 390, hues: ['violet', 'green'] },
+  { x: 160, y: 470, px: 660, py: 600, hues: ['green', 'orchid'] },
+  { x: 1450, y: 500, px: 930, py: 680, hues: ['purple', 'jade'] },
+  { x: 330, y: 750, px: 690, py: 770, hues: ['jade', 'violet'] },
+  { x: 1280, y: 760, px: 910, py: 860, hues: ['orchid', 'aqua'] },
+  { x: 820, y: 230, px: 800, py: 470, hues: ['violet', 'aqua'] },
+]
+
+// How the loose dots fly: one way out, a curve round, and back, in some of
+// sixteen directions and two distances. A group of dots, picked from all over
+// a shape, flies together, so a shape comes apart into a scatter.
+const DIRS = 16
+const REACH = [170, 320]
+
+const scatterRules = () => {
+  const out: string[] = []
+  for (let d = 0; d < DIRS; d++) {
+    for (const [k, reach] of REACH.entries()) {
+      const a = (d / DIRS) * Math.PI * 2 + k * 0.2
+      const ux = Math.cos(a)
+      const uy = Math.sin(a)
+      const swing = (d % 2 ? 1 : -1) * reach * 0.45
+      const t = (x: number, y: number) => `transform:translate(${r0(x)}px,${r0(y)}px)`
+      out.push(
+        `@keyframes m${d}${k}{0%,8%,92%,100%{transform:translate(0px,0px);opacity:1}` +
+          `38%{${t(ux * reach, uy * reach)};opacity:.55}` +
+          `66%{${t(ux * reach * 1.1 - uy * swing, uy * reach * 1.1 + ux * swing)};opacity:.6}}` +
+          `.m${d}${k}{animation-name:m${d}${k}}`,
+      )
+    }
   }
   return out.join('')
+}
+
+function constellations(rand: () => number): { svg: string; css: string } {
+  const all = shapes()
+  const out: string[] = []
+  const css: string[] = []
+  const phone: string[] = []
+  for (const [i, spot] of SPOTS.entries()) {
+    const pts = all[(i * 4 + Math.floor(rand() * all.length)) % all.length]!
+    // Put the points in a shuffled order, then deal them out in groups of three.
+    const order = pts.map(p => ({ p, k: rand() })).sort((a, b) => a.k - b.k)
+    let cx = 0
+    let cy = 0
+    for (const { p } of order) {
+      cx += p[0] / order.length
+      cy += p[1] / order.length
+    }
+    const groups: string[] = []
+    for (let g = 0; g < order.length; g += 3) {
+      const d = order
+        .slice(g, g + 3)
+        .map(({ p }) => `M${r0((p[0] - cx) * 1.3)} ${r0((p[1] - cy) * 1.3)}h0`)
+        .join('')
+      const hue = spot.hues[rand() < 0.7 ? 0 : 1]
+      // Mostly the hue itself, now and then a white-hot speck.
+      const color = rand() < 0.8 ? TIDE[hue] : SHADES[hue].edge
+      const cls = `m${Math.floor(rand() * DIRS)}${Math.floor(rand() * REACH.length)}`
+      groups.push(`<path class="${cls}" stroke="${color}" d="${d}"/>`)
+    }
+    const seconds = r1(13 + rand() * 9)
+    css.push(`.q${i} path{animation-duration:${seconds}s;animation-delay:${r1(-rand() * seconds)}s}`)
+    phone.push(`.q${i}{transform:translate(${spot.px}px,${spot.py}px) scale(.62)}`)
+    const turn = r0(50 + rand() * 50)
+    out.push(
+      `<g class="q${i}" transform="translate(${spot.x} ${spot.y})">` +
+        `<g class="drift" style="animation-duration:${turn}s${i % 2 ? ';animation-direction:reverse' : ''}">${groups.join('')}</g></g>`,
+    )
+  }
+  return { svg: `<g class="dots">${out.join('')}</g>`, css: css.join('') + `@media (max-aspect-ratio: 1/1){${phone.join('')}}` }
 }
 
 // ---------------------------------------------------------------- threads
@@ -490,25 +600,19 @@ function pools(rand: () => number): string {
 // ---------------------------------------------------------------- dust
 
 function dust(rand: () => number): string {
-  // Still specks: one path of round dots per tone and size.
+  // Specks: one path of round dots per tone and size.
   const tones = ['#c9a8ff', '#9ff5ef', '#b6ffd0', '#e6d6ff']
   const still: string[] = []
   for (const [i, c] of tones.entries()) {
     for (const w of [1.5, 2.6]) {
       let d = ''
-      for (let k = 0; k < 7; k++) {
+      for (let k = 0; k < 4; k++) {
         d += `M${r0(rand() * 1600)} ${r0(rand() * 1000)}h0`
       }
       still.push(`<path stroke="${c}" stroke-width="${w}" stroke-opacity="${r2(0.55 - i * 0.06 - (w > 2 ? 0.15 : 0))}" d="${d}"/>`)
     }
   }
-  const twinkle: string[] = []
-  for (let i = 0; i < 14; i++) {
-    const c = tones[i % tones.length]!
-    const dur = r1(4 + rand() * 4)
-    twinkle.push(`<circle cx="${r0(rand() * 1600)}" cy="${r0(rand() * 1000)}" r="${r1(1.4 + rand())}" fill="${c}" style="animation-duration:${dur}s;animation-delay:${r1(-rand() * dur)}s"/>`)
-  }
-  return `<g class="dust">${still.join('')}</g><g class="twinkle">${twinkle.join('')}</g>`
+  return `<g class="dust">${still.join('')}</g>`
 }
 
 // ---------------------------------------------------------------- scene
@@ -519,7 +623,7 @@ function build(): string {
   const pool = pools(rand)
   const frags = fragments(rand)
   const stars = dust(rand)
-  const flow = swarm(rand)
+  const dots = constellations(rand)
   const lines = threads(rand)
 
   const orbs = (Object.keys(TIDE) as Hue[])
@@ -543,9 +647,10 @@ ${arms.grads.join('')}${orbs}
 <style>
 .spin{transform-origin:0 0;animation:spin 40s linear infinite}
 .back{transform-origin:0 0;animation:spin 70s linear infinite reverse}
-.sw{transform-origin:0 0;animation-name:spin;animation-timing-function:linear;animation-iteration-count:infinite}
-.pd{fill:none;stroke-linecap:round;stroke-opacity:.85}
-.pq{fill:none;stroke-linecap:square;stroke-opacity:.8}
+.dots path{fill:none;stroke-width:7;stroke-linecap:round;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
+.drift{transform-origin:0 0;animation-name:spin;animation-timing-function:linear;animation-iteration-count:infinite}
+${scatterRules()}
+${dots.css}
 .th{fill:none;stroke-opacity:.85;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:140 60 30 70;animation-name:run;animation-timing-function:linear;animation-iteration-count:infinite}
 .gl{fill:#ffffff;fill-opacity:.55}
 .st{fill-opacity:.4;stroke-width:10;stroke-opacity:.28;stroke-linejoin:round}
@@ -560,13 +665,11 @@ ${pieceRules()}
 .pl{fill-opacity:.5}
 .shine{fill:#ffffff;fill-opacity:.22}
 .dust{fill:none;stroke-linecap:round}
-.twinkle circle{opacity:.5;animation-name:twinkle;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes run{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}
 ${flightRules()}
 @keyframes rock{from{transform:rotate(-35deg)}to{transform:rotate(35deg)}}
 @keyframes breathe{from{transform:scale(.95)}to{transform:scale(1.06)}}
-@keyframes twinkle{from{opacity:.12}to{opacity:.75}}
 @media (max-aspect-ratio: 1/1){
 .fit{transform:scale(.72)}
 .pool0{transform:translate(560px,90px) scale(.6)}
@@ -582,7 +685,6 @@ ${flightRules()}
 ${stars}
 <g transform="translate(800 500)"><g class="fit">
 <g class="back">${lines}</g>
-${flow}
 <g class="spin">
 <g>${arms.streams.join('')}</g>
 <g class="faces">${arms.faces.join('')}</g>
@@ -592,6 +694,7 @@ ${flow}
 <g>${frags}</g>
 </g></g>
 ${pool}
+${dots.svg}
 <rect width="1600" height="1000" fill="url(#hush)"/>
 <rect width="1600" height="1000" fill="url(#foot)"/>
 </svg>`

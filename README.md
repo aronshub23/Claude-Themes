@@ -2,7 +2,7 @@
 
 Animated looks for Claude's desktop and mobile apps, each one a Claude Code plugin. Install one on any computer and it themes every session from then on.
 
-**Easiest:** install `look-studio`: design your own theme with Claude's help (`/look new`), preview it live, save and share it, and switch between it and the built-in looks (Neon Circuit, Turbine Hall and Tidal Fracture, a fast liquid vortex of particles and breaking blocks in purple, jade, aqua and green on black) with `/look`. See [look-studio/README.md](look-studio/README.md).
+**Easiest:** install `look-studio`: design your own theme with Claude's help (`/look new`), preview it live, save and share it, and switch between it and the built-in looks (Neon Circuit, Turbine Hall and Tidal Fracture, a fast liquid vortex of drifting dots and breaking blocks in purple, jade, aqua and green on black) with `/look`. See [look-studio/README.md](look-studio/README.md).
 
 ```
 claude plugin marketplace add aronshub23/claude-themes
