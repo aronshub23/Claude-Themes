@@ -1,11 +1,13 @@
 // The Tidal Fracture backdrop, built once as an SVG string.
 //
-// A vortex on black. Five liquid ribbons spiral out of a dark eye in the
-// middle, broken into shards with a wall toward the eye, so they read as a
-// tunnel. Light runs out along them. Fragments of falling-block pieces, built
-// from isometric cubes, and glossy droplets fly out of the eye along the same
-// spiral, growing as they come nearer. Pools of liquid purple, jade and aqua
-// swirl in the corners. The middle and the foot stay dark for the words.
+// A fast vortex on black. Seven liquid streams wind out of a dark eye in the
+// middle, breaking into shards with a wall toward the eye, so they read as a
+// tunnel. Light runs out along them. A swarm of particles (dots, chips and
+// streaks) churns round in rings that each turn at their own speed, so the
+// flow keeps shearing into new shapes; loose threads of light flow the other
+// way. Falling-block pieces and single cubes, glossy droplets and rings fly out
+// of the eye, growing as they come nearer. Pools of liquid purple, jade and
+// aqua swirl in the corners. The middle and the foot stay dark for the words.
 
 export const TIDE = {
   purple: '#b26bff',
@@ -18,6 +20,7 @@ export const TIDE = {
 } as const
 
 type Hue = keyof typeof TIDE
+const HUES = Object.keys(TIDE) as Hue[]
 
 // Shades for each hue: a lit face, a side and a shadow side, and an edge line.
 const SHADES: Record<Hue, { top: string; left: string; right: string; edge: string }> = {
@@ -62,23 +65,24 @@ type Arm = { hue: Hue; at: number; width: number; phase: number; pulse: number }
 
 // Seven streams, four of them purple; the purples are the widest.
 const ARMS: Arm[] = [
-  { hue: 'purple', at: 0, width: 0.13, phase: 0.3, pulse: 11 },
-  { hue: 'jade', at: 51, width: 0.1, phase: 2.1, pulse: 13 },
-  { hue: 'violet', at: 103, width: 0.12, phase: 4.0, pulse: 12 },
-  { hue: 'aqua', at: 154, width: 0.08, phase: 1.2, pulse: 14 },
-  { hue: 'orchid', at: 206, width: 0.12, phase: 5.1, pulse: 10 },
-  { hue: 'green', at: 257, width: 0.08, phase: 3.3, pulse: 15 },
-  { hue: 'indigo', at: 309, width: 0.11, phase: 0.9, pulse: 12 },
+  { hue: 'purple', at: 0, width: 0.13, phase: 0.3, pulse: 6 },
+  { hue: 'jade', at: 51, width: 0.1, phase: 2.1, pulse: 7 },
+  { hue: 'violet', at: 103, width: 0.12, phase: 4.0, pulse: 6.5 },
+  { hue: 'aqua', at: 154, width: 0.08, phase: 1.2, pulse: 7.5 },
+  { hue: 'orchid', at: 206, width: 0.12, phase: 5.1, pulse: 5.5 },
+  { hue: 'green', at: 257, width: 0.08, phase: 3.3, pulse: 8 },
+  { hue: 'indigo', at: 309, width: 0.11, phase: 0.9, pulse: 6.5 },
 ]
 
+// The streams wander off the spiral and back, so they flow free.
 function armPoint(arm: Arm, r: number): Pt {
-  const a = (spiral(r) + arm.at) * RAD
+  const a = (spiral(r) + arm.at + 16 * Math.sin(r * 0.0065 + arm.phase)) * RAD
   return [r * Math.cos(a), r * Math.sin(a)]
 }
 
 // Half the stream's width at a distance: it widens outward and swells and
 // narrows like a current.
-const halfWidth = (arm: Arm, r: number) => 0.5 * (arm.width * r + 3) * (1 + 0.45 * Math.sin(r * 0.012 + arm.phase))
+const halfWidth = (arm: Arm, r: number) => 0.5 * (arm.width * r + 3) * (1 + 0.55 * Math.sin(r * 0.012 + arm.phase))
 
 // A point beside the centre line: `side` of the half-width across it.
 function armEdge(arm: Arm, r: number, side: number): Pt {
@@ -95,7 +99,6 @@ const ptsD = (pts: readonly Pt[]) => 'M' + pts.map(([x, y]) => `${r0(x)} ${r0(y)
 
 function ribbons(rand: () => number) {
   const streams: string[] = []
-  const walls: string[] = []
   const faces: string[] = []
   const lines: string[] = []
   const glows: string[] = []
@@ -108,14 +111,14 @@ function ribbons(rand: () => number) {
     // The stream itself: one smooth, see-through band from the eye outward.
     const near: Pt[] = []
     const far: Pt[] = []
-    for (let r = 40; r <= R_OUT * 1.02; r *= 1.085) {
+    for (let r = 40; r <= R_OUT * 1.02; r *= 1.1) {
       near.push(armEdge(arm, r, 1))
       far.push(armEdge(arm, r, -1))
     }
-    streams.push(`<path class="st" fill="url(#arm${i})" stroke="${hue}" d="${ptsD([...near, ...far.reverse()])}"/>`)
+    streams.push(`<path class="st" fill="url(#a${i})" stroke="${hue}" d="${ptsD([...near, ...far.reverse()])}"/>`)
 
     // Shards breaking off it: each a little longer than the last, knocked
-    // off the line and tilted, with a wall toward the eye.
+    // off the line and tilted.
     const shards: string[] = []
     let r = 60 + rand() * 30
     while (r < R_OUT) {
@@ -131,13 +134,12 @@ function ribbons(rand: () => number) {
           armEdge(arm, r, off - w + tilt),
         ]),
       )
-      r += len * (1.6 + rand() * 1.4)
+      r += len * (2.1 + rand() * 1.5)
     }
     const d = shards.join('')
-    walls.push(`<path fill="${s.right}" d="${d}"/>`)
-    faces.push(`<path fill="url(#arm${i})" stroke="${s.edge}" d="${d}"/>`)
+    faces.push(`<path fill="url(#a${i})" stroke="${s.edge}" d="${d}"/>`)
     grads.push(
-      `<radialGradient id="arm${i}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1050">` +
+      `<radialGradient id="a${i}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1050">` +
         `<stop offset="0" stop-color="${s.left}" stop-opacity="0"/>` +
         `<stop offset=".15" stop-color="${s.left}" stop-opacity=".6"/>` +
         `<stop offset=".5" stop-color="${hue}"/>` +
@@ -147,7 +149,7 @@ function ribbons(rand: () => number) {
 
     // The centre line, for light to run along.
     const centre: Pt[] = []
-    for (let rr = 40; rr <= R_OUT; rr *= 1.08) {
+    for (let rr = 40; rr <= R_OUT; rr *= 1.13) {
       centre.push(armPoint(arm, rr))
     }
     const cd = 'M' + centre.map(([x, y]) => `${r0(x)} ${r0(y)}`).join('L')
@@ -156,7 +158,7 @@ function ribbons(rand: () => number) {
     glows.push(`<path class="pg" stroke="${hue}" pathLength="1000" stroke-dashoffset="${rest}" style="${style}" d="${cd}"/>`)
     lines.push(`<path class="pc" stroke="${s.edge}" pathLength="1000" stroke-dashoffset="${rest}" style="${style}" d="${cd}"/>`)
   }
-  return { streams, walls, faces, lines, glows, grads }
+  return { streams, faces, lines, glows, grads }
 }
 
 // ---------------------------------------------------------------- fragments
@@ -239,11 +241,11 @@ const pieceRules = () =>
 
 // A glossy droplet: a sphere, or a drop with its tail behind it.
 function droplet(hue: Hue, size: number, tail: boolean): string {
-  const body = `<circle r="${size}" fill="url(#orb-${hue})"/>`
+  const body = `<circle r="${size}" fill="url(#o${HUES.indexOf(hue)})"/>`
   const drop = tail
-    ? `<path fill="url(#orb-${hue})" d="M${-size} 0C${-size} ${r1(-size * 0.9)} ${r1(-size * 0.5)} ${r1(-size * 1.6)} 0 ${r1(-size * 2.6)}C${r1(size * 0.5)} ${r1(-size * 1.6)} ${size} ${r1(-size * 0.9)} ${size} 0Z"/>`
+    ? `<path fill="url(#o${HUES.indexOf(hue)})" d="M${-size} 0C${-size} ${r1(-size * 0.9)} ${r1(-size * 0.5)} ${r1(-size * 1.6)} 0 ${r1(-size * 2.6)}C${r1(size * 0.5)} ${r1(-size * 1.6)} ${size} ${r1(-size * 0.9)} ${size} 0Z"/>`
     : ''
-  const shine = `<ellipse cx="${r1(-size * 0.35)}" cy="${r1(-size * 0.4)}" rx="${r1(size * 0.32)}" ry="${r1(size * 0.2)}" fill="#ffffff" fill-opacity=".55" transform="rotate(-35 ${r1(-size * 0.35)} ${r1(-size * 0.4)})"/>`
+  const shine = `<circle class="gl" cx="${r1(-size * 0.35)}" cy="${r1(-size * 0.4)}" r="${r1(size * 0.26)}"/>`
   return drop + body + shine
 }
 
@@ -258,72 +260,143 @@ function ring(hue: Hue, size: number): string {
 }
 
 // The flight out of the eye: where a fragment is, how big and how far round,
-// at points through its flight. Its radius grows faster as it nears, as if it
-// were coming toward you.
-const FLIGHT = [0, 0.25, 0.5, 0.75, 1].map(p => {
-  const r = R_IN * Math.pow(R_OUT / R_IN, Math.pow(p, 0.85))
-  return { p, r, a: spiral(r), s: 0.08 + 2.1 * Math.pow(p, 1.6) }
-})
+// and how bright, at points through its flight. Its radius grows faster as it
+// nears, as if it were coming toward you; it fades in at the eye and out at
+// the edge.
+const fadeAt = (p: number) => (p < 0.14 ? p / 0.14 : p > 0.88 ? (1 - p) / 0.12 : 1) * 0.95
 
 function flightAt(p: number) {
-  const i = Math.min(FLIGHT.length - 2, Math.floor(p * (FLIGHT.length - 1)))
-  const a = FLIGHT[i]!
-  const b = FLIGHT[i + 1]!
-  const t = (p - a.p) / (b.p - a.p)
-  const mix = (x: number, y: number) => x + (y - x) * t
-  return { r: mix(a.r, b.r), a: mix(a.a, b.a), s: mix(a.s, b.s) }
+  const r = R_IN * Math.pow(R_OUT / R_IN, Math.pow(p, 0.85))
+  return { r, a: spiral(r), s: 0.08 + 2.1 * Math.pow(p, 1.6), o: fadeAt(p) }
 }
 
-const flightTransform = (f: { r: number; a: number; s: number }) =>
-  `rotate(${r1(f.a)}deg) translateX(${r1(f.r)}px) scale(${r2(f.s)})`
+const flightStyle = (f: ReturnType<typeof flightAt>) =>
+  `transform:rotate(${r0(f.a)}deg) translateX(${r0(f.r)}px) scale(${r2(f.s)});opacity:${r1(f.o)}`
 
-// How bright a fragment is through its flight: in from nothing, out at the edge.
-const fadeAt = (p: number) => (p < 0.14 ? p / 0.14 : p > 0.88 ? (1 - p) / 0.12 : 1) * 0.95
+// Keyframes close enough together that the straight steps between them
+// still read as a curve.
+const FLIGHT_STOPS = [0, 0.07, 0.14, 0.25, 0.37, 0.5, 0.62, 0.75, 0.88, 1]
+
+// How long a flight takes, by class: quick, so the vortex churns.
+const FLIGHT_SECONDS = [8, 9.5, 11, 12.5, 14, 15.5]
+
+// How long a block rocks one way, and a droplet takes to turn, by class.
+const ROCK_SECONDS = [3, 4, 5.5]
+const TURN_SECONDS = [6, 9, 13]
 
 function fragments(rand: () => number): string {
   // Purples come most often.
-  const hues: Hue[] = ['purple', 'purple', 'violet', 'orchid', 'indigo', 'purple', 'jade', 'aqua', 'green', 'violet', 'jade', 'orchid']
+  const hues: Hue[] = ['purple', 'purple', 'violet', 'orchid', 'indigo', 'purple', 'jade', 'aqua', 'green', 'violet', 'jade', 'orchid', 'aqua', 'green']
   const out: string[] = []
-  const count = 24
+  const count = 36
   for (let i = 0; i < count; i++) {
     const hue = hues[Math.floor(rand() * hues.length)]!
     const kind = rand()
     let art: string
     let spin: string
-    if (kind < 0.6) {
-      art = piece(PIECES[Math.floor(rand() * PIECES.length)]!, hue, 13 + rand() * 6, rand)
-      // Blocks rock a little, so they stay readable as blocks.
-      spin = 'rock'
-    } else if (kind < 0.88) {
-      art = droplet(hue, 9 + rand() * 7, rand() < 0.55)
-      spin = 'turn'
+    if (kind < 0.2) {
+      art = piece(PIECES[Math.floor(rand() * PIECES.length)]!, hue, 12 + rand() * 6, rand)
+      // Blocks rock, so they stay readable as blocks.
+      spin = `rk${Math.floor(rand() * ROCK_SECONDS.length)}`
+    } else if (kind < 0.6) {
+      // A cube or two broken off a piece.
+      const cells = PIECES[Math.floor(rand() * PIECES.length)]!
+      art = piece(cells.slice(0, 1 + Math.floor(rand() * 2)), hue, 10 + rand() * 8, rand)
+      spin = `rk${Math.floor(rand() * ROCK_SECONDS.length)}`
+    } else if (kind < 0.87) {
+      art = droplet(hue, 7 + rand() * 8, rand() < 0.55)
+      spin = `tn${Math.floor(rand() * TURN_SECONDS.length)}`
     } else {
-      art = ring(hue, 14 + rand() * 8)
-      spin = 'turn'
+      art = ring(hue, 12 + rand() * 9)
+      spin = `tn${Math.floor(rand() * TURN_SECONDS.length)}`
     }
 
-    const dur = r1(18 + rand() * 14)
+    const c = Math.floor(rand() * FLIGHT_SECONDS.length)
     const p = rand()
-    const delay = r1(-p * dur)
-    const timing = `animation-duration:${dur}s;animation-delay:${delay}s`
-    const spinDur = r1(spin === 'rock' ? 7 + rand() * 6 : 14 + rand() * 12)
-    const spinDelay = r1(-rand() * spinDur)
-    const start = r0(rand() * 360)
-    const f = flightAt(p)
-    // At rest (reduced motion) each one sits where its flight starts.
+    // At rest (reduced motion) each one sits where its flight has got to.
     out.push(
-      `<g transform="rotate(${start})">` +
-        `<g class="fly" style="${timing};transform:${flightTransform(f)}">` +
-        `<g class="fade" style="${timing};opacity:${r2(fadeAt(p))}">` +
-        `<g class="${spin}" style="animation-duration:${spinDur}s;animation-delay:${spinDelay}s">${art}</g>` +
-        `</g></g></g>`,
+      `<g transform="rotate(${r0(rand() * 360)})">` +
+        `<g class="fly f${c}" style="animation-delay:${r1(-p * FLIGHT_SECONDS[c]!)}s;${flightStyle(flightAt(p))}">` +
+        `<g class="${spin}">${art}</g></g></g>`,
     )
   }
   return out.join('')
 }
 
-const flightKeyframes = () =>
-  '@keyframes fly{' + FLIGHT.map(f => `${r0(f.p * 100)}%{transform:${flightTransform(f)}}`).join('') + '}'
+const flightRules = () =>
+  '@keyframes fly{' +
+  FLIGHT_STOPS.map(p => `${r0(p * 100)}%{${flightStyle(flightAt(p))}}`).join('') +
+  '}' +
+  FLIGHT_SECONDS.map((t, i) => `.f${i}{animation-duration:${t}s}`).join('') +
+  ROCK_SECONDS.map((t, i) => `.rk${i}{animation:rock ${t}s ease-in-out infinite alternate;transform-origin:0 0}`).join('') +
+  TURN_SECONDS.map((t, i) => `.tn${i}{animation:spin ${t}s linear infinite${i % 2 ? ' reverse' : ''};transform-origin:0 0}`).join('')
+
+// ---------------------------------------------------------------- swarm
+
+// Rings of particles round the eye. Each ring turns on its own, the inner
+// ones fastest, like water going down a drain, so the spiral they start in
+// shears into new shapes and never repeats. Dots, square chips and short
+// streaks, each ring in its own colours, larger farther out.
+function swarm(rand: () => number): string {
+  const hues: Hue[] = ['purple', 'orchid', 'violet', 'aqua', 'green', 'purple', 'jade', 'orchid', 'violet', 'aqua']
+  const rings = 13
+  const out: string[] = []
+  for (let b = 0; b < rings; b++) {
+    const rA = 70 * Math.pow(1150 / 70, b / rings)
+    const rB = 70 * Math.pow(1150 / 70, (b + 1) / rings)
+    const mid = (rA + rB) / 2
+    const seconds = r1(5 + mid * 0.032)
+    const per = r0(11 + b * 1.45)
+    const paths: string[] = []
+    for (const kind of ['dot', 'chip', 'streak'] as const) {
+      const hue = hues[Math.floor(rand() * hues.length)]!
+      let d = ''
+      for (let k = 0; k < per; k++) {
+        const r = rA + rand() * (rB - rA)
+        // Start them on the streams, loosely.
+        const arm = ARMS[Math.floor(rand() * ARMS.length)]!
+        const a = (spiral(r) + arm.at + (rand() - 0.5) * 50) * RAD
+        const x = r * Math.cos(a)
+        const y = r * Math.sin(a)
+        if (kind === 'streak') {
+          // Along the way it is going.
+          const len = 5 + r * 0.028
+          d += `M${r0(x)} ${r0(y)}l${r0(Math.sin(a) * len)} ${r0(-Math.cos(a) * len)}`
+        } else {
+          d += `M${r0(x)} ${r0(y)}h0`
+        }
+      }
+      const size = r1((kind === 'chip' ? 2 : 1.6) + mid * (kind === 'streak' ? 0.004 : 0.007))
+      const color = kind === 'dot' ? SHADES[hue].edge : TIDE[hue]
+      paths.push(`<path class="${kind === 'chip' ? 'pq' : 'pd'}" stroke="${color}" stroke-width="${size}" d="${d}"/>`)
+    }
+    out.push(`<g class="sw" style="animation-duration:${seconds}s">${paths.join('')}</g>`)
+  }
+  return out.join('')
+}
+
+// ---------------------------------------------------------------- threads
+
+// Loose threads of light that wander round the eye against the flow, with
+// beads of light running out along them.
+function threads(rand: () => number): string {
+  const tones: Hue[] = ['orchid', 'aqua', 'purple', 'green', 'violet', 'jade']
+  return tones
+    .map((hue, i) => {
+      const at = i * 60 + rand() * 30
+      const phase = rand() * 6
+      const pts: Pt[] = []
+      for (let r = 110; r <= 1150; r *= 1.08) {
+        const a = (-spiral(r) * 0.8 + at + 28 * Math.sin(r * 0.009 + phase)) * RAD
+        const rr = r * (1 + 0.08 * Math.sin(r * 0.02 + phase))
+        pts.push([rr * Math.cos(a), rr * Math.sin(a)])
+      }
+      const d = 'M' + pts.map(([x, y]) => `${r0(x)} ${r0(y)}`).join('L')
+      const t = r1(7 + rand() * 5)
+      return `<path class="th" stroke="${SHADES[hue].top}" stroke-width="${r1(1.2 + rand() * 1.6)}" pathLength="1000" stroke-dashoffset="${r0(rand() * 1000)}" style="animation-duration:${t}s" d="${d}"/>`
+    })
+    .join('')
+}
 
 // ---------------------------------------------------------------- pools
 
@@ -399,7 +472,7 @@ function pools(rand: () => number): string {
         const dir = l.turn < 0 ? 'reverse' : 'normal'
         return (
           `<g transform="translate(${l.dx} ${l.dy})"><g class="swirl" style="animation-duration:${Math.abs(l.turn)}s;animation-direction:${dir}">` +
-          `<path fill="url(#pool-${l.hue})" d="${d}"/></g></g>`
+          `<path class="pl" fill="url(#o${HUES.indexOf(l.hue)})" d="${d}"/></g></g>`
         )
       })
       .join('')
@@ -423,7 +496,7 @@ function dust(rand: () => number): string {
   for (const [i, c] of tones.entries()) {
     for (const w of [1.5, 2.6]) {
       let d = ''
-      for (let k = 0; k < 16; k++) {
+      for (let k = 0; k < 7; k++) {
         d += `M${r0(rand() * 1600)} ${r0(rand() * 1000)}h0`
       }
       still.push(`<path stroke="${c}" stroke-width="${w}" stroke-opacity="${r2(0.55 - i * 0.06 - (w > 2 ? 0.15 : 0))}" d="${d}"/>`)
@@ -446,57 +519,52 @@ function build(): string {
   const pool = pools(rand)
   const frags = fragments(rand)
   const stars = dust(rand)
+  const flow = swarm(rand)
+  const lines = threads(rand)
 
   const orbs = (Object.keys(TIDE) as Hue[])
     .map(
       h =>
-        `<radialGradient id="orb-${h}" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="${SHADES[h].edge}"/>` +
+        `<radialGradient id="o${HUES.indexOf(h)}" cx=".38" cy=".34" r=".75"><stop offset="0" stop-color="${SHADES[h].edge}"/>` +
         `<stop offset=".35" stop-color="${SHADES[h].top}"/><stop offset=".75" stop-color="${SHADES[h].left}"/>` +
         `<stop offset="1" stop-color="${SHADES[h].right}"/></radialGradient>`,
     )
     .join('')
-  const poolGrads = (Object.keys(TIDE) as Hue[])
-    .map(
-      h =>
-        `<radialGradient id="pool-${h}" cx=".42" cy=".4" r=".62"><stop offset="0" stop-color="${SHADES[h].top}" stop-opacity=".85"/>` +
-        `<stop offset=".55" stop-color="${SHADES[h].left}" stop-opacity=".62"/><stop offset=".9" stop-color="${SHADES[h].right}" stop-opacity=".38"/>` +
-        `<stop offset="1" stop-color="${SHADES[h].right}" stop-opacity="0"/></radialGradient>`,
-    )
-    .join('')
-
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
 <defs>
-${arms.grads.join('')}${orbs}${poolGrads}
+${arms.grads.join('')}${orbs}
 <radialGradient id="haze-p" cx="18%" cy="20%" r="55%"><stop offset="0" stop-color="#3a1070" stop-opacity=".55"/><stop offset="1" stop-color="#3a1070" stop-opacity="0"/></radialGradient>
 <radialGradient id="haze-j" cx="88%" cy="85%" r="50%"><stop offset="0" stop-color="#065a4c" stop-opacity=".5"/><stop offset="1" stop-color="#065a4c" stop-opacity="0"/></radialGradient>
 <radialGradient id="haze-a" cx="85%" cy="10%" r="35%"><stop offset="0" stop-color="#0c4f63" stop-opacity=".35"/><stop offset="1" stop-color="#0c4f63" stop-opacity="0"/></radialGradient>
-<radialGradient id="eye" cx="0" cy="0" r="160" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000000"/><stop offset=".55" stop-color="#000000" stop-opacity=".9"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
+<radialGradient id="eye" cx="0" cy="0" r="130" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000000"/><stop offset=".55" stop-color="#000000" stop-opacity=".9"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
 <radialGradient id="hush" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#020104" stop-opacity=".82"/><stop offset=".55" stop-color="#020104" stop-opacity=".45"/><stop offset="1" stop-color="#020104" stop-opacity="0"/></radialGradient>
 <linearGradient id="foot" x1="0" y1="0" x2="0" y2="1"><stop offset=".7" stop-color="#020104" stop-opacity="0"/><stop offset="1" stop-color="#020104" stop-opacity=".7"/></linearGradient>
 </defs>
 <style>
-.spin{transform-origin:0 0;animation:spin 150s linear infinite}
-.st{fill-opacity:.32;stroke-width:10;stroke-opacity:.2;stroke-linejoin:round}
-.walls{opacity:.8}
-.faces path{stroke-width:1;stroke-opacity:.45;stroke-linejoin:round}
+.spin{transform-origin:0 0;animation:spin 40s linear infinite}
+.back{transform-origin:0 0;animation:spin 70s linear infinite reverse}
+.sw{transform-origin:0 0;animation-name:spin;animation-timing-function:linear;animation-iteration-count:infinite}
+.pd{fill:none;stroke-linecap:round;stroke-opacity:.85}
+.pq{fill:none;stroke-linecap:square;stroke-opacity:.8}
+.th{fill:none;stroke-opacity:.85;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:140 60 30 70;animation-name:run;animation-timing-function:linear;animation-iteration-count:infinite}
+.gl{fill:#ffffff;fill-opacity:.55}
+.st{fill-opacity:.4;stroke-width:10;stroke-opacity:.28;stroke-linejoin:round}
+.faces path{stroke-width:1.2;stroke-opacity:.6;stroke-linejoin:round}
 .pg{fill:none;stroke-width:12;stroke-opacity:.45;stroke-linecap:round;stroke-dasharray:70 430;animation-name:run;animation-timing-function:linear;animation-iteration-count:infinite}
 .pc{fill:none;stroke-width:3;stroke-opacity:.95;stroke-linecap:round;stroke-dasharray:70 430;animation-name:run;animation-timing-function:linear;animation-iteration-count:infinite}
 .fly{transform-origin:0 0;animation-name:fly;animation-timing-function:linear;animation-iteration-count:infinite}
-.fade{animation-name:fade;animation-timing-function:linear;animation-iteration-count:infinite}
-.rock{transform-origin:0 0;animation-name:rock;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
-.turn{transform-origin:0 0;animation-name:spin;animation-timing-function:linear;animation-iteration-count:infinite}
 .k{stroke-width:.8;stroke-opacity:.6;stroke-linejoin:round}
 ${pieceRules()}
 .swirl{transform-origin:0 0;animation-name:spin;animation-timing-function:linear;animation-iteration-count:infinite}
 .breathe{transform-origin:0 0;animation-name:breathe;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
+.pl{fill-opacity:.5}
 .shine{fill:#ffffff;fill-opacity:.22}
 .dust{fill:none;stroke-linecap:round}
 .twinkle circle{opacity:.5;animation-name:twinkle;animation-timing-function:ease-in-out;animation-iteration-count:infinite;animation-direction:alternate}
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes run{from{stroke-dashoffset:1000}to{stroke-dashoffset:0}}
-${flightKeyframes()}
-@keyframes fade{0%{opacity:0}14%{opacity:.95}88%{opacity:.95}100%{opacity:0}}
-@keyframes rock{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+${flightRules()}
+@keyframes rock{from{transform:rotate(-35deg)}to{transform:rotate(35deg)}}
 @keyframes breathe{from{transform:scale(.95)}to{transform:scale(1.06)}}
 @keyframes twinkle{from{opacity:.12}to{opacity:.75}}
 @media (max-aspect-ratio: 1/1){
@@ -513,13 +581,14 @@ ${flightKeyframes()}
 <rect width="1600" height="1000" fill="url(#haze-a)"/>
 ${stars}
 <g transform="translate(800 500)"><g class="fit">
+<g class="back">${lines}</g>
+${flow}
 <g class="spin">
 <g>${arms.streams.join('')}</g>
-<g class="walls" transform="scale(.94)">${arms.walls.join('')}</g>
 <g class="faces">${arms.faces.join('')}</g>
 <g>${arms.glows.join('')}${arms.lines.join('')}</g>
 </g>
-<circle r="160" fill="url(#eye)"/>
+<circle r="130" fill="url(#eye)"/>
 <g>${frags}</g>
 </g></g>
 ${pool}
