@@ -40,70 +40,130 @@ const { theme, problems } = makeColors({
 })
 
 type Hex = `#${string}`
+type Dot = readonly [x: number, y: number, r: number, color: Hex]
 
-// A rounded body, soft as a droplet, and its outline.
-const BODY = 'M18 0H46A18 18 0 0 1 64 18V46A18 18 0 0 1 46 64H18A18 18 0 0 1 0 46V18A18 18 0 0 1 18 0Z'
-const RIM = 'M18 0.75H46A17.25 17.25 0 0 1 63.25 18V46A17.25 17.25 0 0 1 46 63.25H18A17.25 17.25 0 0 1 0.75 46V18A17.25 17.25 0 0 1 18 0.75Z'
+// The message box, on a 64-unit square cut nine ways at 22 units, so the
+// corners keep their size and the edges stretch to fit any message.
+const BODY = 'M16 0H48A16 16 0 0 1 64 16V48A16 16 0 0 1 48 64H16A16 16 0 0 1 0 48V16A16 16 0 0 1 16 0Z'
+// Glass: a faint sheen across the top and a thin inner rim.
+const SHEEN = 'M16 0H48A16 16 0 0 1 64 16V22H0V16A16 16 0 0 1 16 0Z'
+const INNER = 'M16 3H48A13 13 0 0 1 61 16V48A13 13 0 0 1 48 61H16A13 13 0 0 1 3 48V16A13 13 0 0 1 16 3Z'
 
-// Your messages: deep jade glass with an aqua rim and a green drop in the
-// lower-left corner.
-const pool: ThemeMessageRule['fill'] = {
-  vector: {
-    viewBox: 64,
-    slice: 20,
-    paths: [
-      { d: BODY, color: '#071a1a' },
-      { d: RIM, color: '#3ee8e0aa', strokeWidth: 1.25 },
-      { d: 'M10 44C10 44 6 50 6 53A4 4 0 0 0 14 53C14 50 10 44 10 44Z', color: TIDE.green },
-    ],
-  },
-}
+// The rim in twelve pieces, clockwise from the top-left corner, each in its
+// own hue, so the colours cascade round the box as they do round the orb.
+const RIM = [
+  'M.75 16A15.25 15.25 0 0 1 16 .75',
+  'M16 .75H32',
+  'M32 .75H48',
+  'M48 .75A15.25 15.25 0 0 1 63.25 16',
+  'M63.25 16V32',
+  'M63.25 32V48',
+  'M63.25 48A15.25 15.25 0 0 1 48 63.25',
+  'M48 63.25H32',
+  'M32 63.25H16',
+  'M16 63.25A15.25 15.25 0 0 1 .75 48',
+  'M.75 48V32',
+  'M.75 32V16',
+]
 
-// Replies: violet-black glass with a purple rim, and a broken block of three
-// tiny cubes in the top-right corner.
-function shard(fill: Hex, line: Hex): ThemeMessageRule['fill'] {
+const dot = ([x, y, s]: Dot, r = s * 1.6) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`
+
+function glassBox(body: Hex, hues: readonly Hex[], dots: readonly Dot[]): ThemeMessageRule['fill'] {
   return {
     vector: {
       viewBox: 64,
-      slice: 20,
+      slice: 22,
       paths: [
-        { d: BODY, color: fill },
-        { d: RIM, color: line, strokeWidth: 1.25 },
-        { d: 'M44 4H47.5V7.5H44Z', color: TIDE.aqua },
-        { d: 'M49 4H52.5V7.5H49Z', color: TIDE.purple },
-        { d: 'M50 9.5H53.5V13H50Z', color: TIDE.green },
+        { d: BODY, color: body },
+        { d: SHEEN, color: '#ffffff0a' },
+        { d: INNER, color: '#ffffff12', strokeWidth: 0.75 },
+        ...RIM.map((d, i) => ({ d, color: hues[i % hues.length]!, strokeWidth: 1.5 })),
+        ...dots.map(one => ({ d: dot(one), color: one[3] })),
       ],
     },
   }
 }
 
+// Replies: violet-black glass, the rim mostly purples with aqua, jade and
+// green round the lower right; a little cloud of particles in the top-right
+// corner and a trail of them leaving the bottom-left.
+const REPLY = glassBox(
+  '#0e0919',
+  ['#d58cff', '#c45cff', '#b26bff', '#9a4dff', '#7a52ff', '#3ee8e0', '#1fc9a4', '#4dff88', '#3ee8e0', '#7a52ff', '#9a4dff', '#b26bff'],
+  [
+    [46, 6, 1.3, '#d58cff'],
+    [50, 5, 1, '#b26bff'],
+    [53, 8, 1.4, '#3ee8e0'],
+    [49, 10, 0.9, '#9a4dff'],
+    [56, 11, 1.1, '#4dff88'],
+    [52, 13, 0.8, '#1fc9a4'],
+    [45, 11, 0.7, '#e6bcff'],
+    [8, 52, 0.9, '#7a52ff'],
+    [11, 56, 1.1, '#b26bff'],
+    [15, 58, 0.7, '#3ee8e0'],
+  ],
+)
+
+// Yours: deep teal-black glass, the cascade turned round (aqua, jade and
+// green, through to the purples), particles gathering in the top-left corner.
+const YOURS = glassBox(
+  '#061519',
+  ['#3ee8e0', '#2fd9c4', '#1fc9a4', '#4dff88', '#1fc9a4', '#3ee8e0', '#7a52ff', '#9a4dff', '#b26bff', '#c45cff', '#7a52ff', '#3ee8e0'],
+  [
+    [18, 6, 1.3, '#4dff88'],
+    [14, 5, 1, '#3ee8e0'],
+    [11, 8, 1.4, '#b26bff'],
+    [15, 10, 0.9, '#1fc9a4'],
+    [8, 11, 1.1, '#d58cff'],
+    [12, 13, 0.8, '#3ee8e0'],
+    [56, 52, 0.9, '#1fc9a4'],
+    [53, 56, 1.1, '#4dff88'],
+  ],
+)
+
+// A tool row: a slim dark capsule with a violet rim and a short trail of
+// particles at its left end.
+const CAPSULE: ThemeMessageRule['fill'] = {
+  vector: {
+    viewBox: 32,
+    slice: 11,
+    paths: [
+      { d: 'M8 0H24A8 8 0 0 1 32 8V24A8 8 0 0 1 24 32H8A8 8 0 0 1 0 24V8A8 8 0 0 1 8 0Z', color: '#0a0713' },
+      { d: 'M8 .5H24A7.5 7.5 0 0 1 31.5 8V24A7.5 7.5 0 0 1 24 31.5H8A7.5 7.5 0 0 1 .5 24V8A7.5 7.5 0 0 1 8 .5Z', color: '#7a52ffaa', strokeWidth: 1 },
+      { d: dot([5, 9, 1.4, '#3ee8e0']), color: '#3ee8e0' },
+      { d: dot([8.5, 6.5, 0.9, '#b26bff']), color: '#b26bff' },
+      { d: dot([5.5, 23, 1, '#4dff88']), color: '#4dff88' },
+    ],
+  },
+}
+
 const STYLE: ThemeStyle = {
-  Heading: { fontWeight: 'bold', letterSpacing: 0.5, color: TIDE.orchid },
+  Text: { fontFamily: ['sans'], fontSize: 15, lineHeight: 24 },
+  Heading: { fontFamily: ['mono'], fontWeight: 'bold', letterSpacing: 1.2, color: TIDE.orchid },
   UserMessage: {
-    color: '#e8fffb',
-    backgroundColor: '#071a1a',
-    fill: pool,
-    paddingX: 18,
-    paddingY: 14,
-    shadow: { x: 0, y: 0, blur: 20, color: '#3ee8e02e' },
+    color: '#e6fffb',
+    backgroundColor: '#061519',
+    fill: YOURS,
+    paddingX: 20,
+    paddingY: 15,
+    shadow: { x: 0, y: 0, blur: 22, color: '#3ee8e033' },
   },
   AssistantMessage: {
-    color: '#f3eefe',
-    backgroundColor: '#110a1f',
-    fill: shard('#110a1f', '#b26bffaa'),
-    paddingX: 18,
-    paddingY: 14,
-    shadow: { x: 0, y: 0, blur: 22, color: '#b26bff2e' },
+    color: '#f1ebff',
+    backgroundColor: '#0e0919',
+    fill: REPLY,
+    paddingX: 22,
+    paddingY: 18,
+    shadow: { x: 0, y: 0, blur: 26, color: '#b26bff38' },
   },
   ToolUse: {
     color: '#8ff5f0',
     fontFamily: ['code'],
-    backgroundColor: '#08060df2',
-    borderColor: TIDE.violet,
-    borderWidth: 1,
-    radius: 10,
-    paddingX: 10,
-    paddingY: 4,
+    backgroundColor: '#0a0713',
+    fill: CAPSULE,
+    paddingLeft: 16,
+    paddingRight: 12,
+    paddingY: 5,
   },
 }
 
